@@ -1,0 +1,105 @@
+name: Behaviour matrix
+
+# Nightly run of the tester's behaviour suite against pinned stacks, one
+# fresh server process per cell (matrix/run_matrix.py). Security-relevant
+# checks are not run here: this log is public.
+
+on:
+  schedule:
+    - cron: "30 2 * * *"
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths: ["matrix/**", ".github/workflows/conformance.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  eds:
+    name: "Xaloqi EDS basic_ecu (native_sim)"
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    env:
+      ZEPHYR_SDK_VERSION: "0.17.0"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Read the pins
+        id: pins
+        run: |
+          pip install pyyaml
+          python3 - >> "$GITHUB_OUTPUT" <<'PY'
+          import yaml
+          c = yaml.safe_load(open("matrix/stacks.yaml"))
+          print("tester=" + c["tester"]["commit"])
+          print("eds=" + next(s for s in c["stacks"] if s["id"] == "eds")["commit"])
+          PY
+
+      - uses: actions/checkout@v4
+        with:
+          repository: Xaloqi/EDS
+          path: EDS
+          ref: ${{ steps.pins.outputs.eds }}
+          submodules: recursive
+
+      # The behaviour suite is not in a published xaloqi-tester yet. Only the
+      # free core/ package is installed.
+      - name: Install the tester at the pinned commit
+        env:
+          GH_PAT: ${{ secrets.GH_PAT }}
+        run: |
+          if [ -z "$GH_PAT" ]; then
+            echo "::error::GH_PAT is not set: the pinned tester commit cannot be fetched."
+            exit 1
+          fi
+          git init -q /tmp/testlab
+          git -C /tmp/testlab fetch -q --depth=1 "https://${GH_PAT}@github.com/Xaloqi/TestLab.git" \
+            "${{ steps.pins.outputs.tester }}"
+          git -C /tmp/testlab checkout -q FETCH_HEAD
+          pip install "/tmp/testlab/core[can]" pycryptodome
+
+      - name: Install west + Zephyr SDK
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends gcc-multilib g++-multilib \
+            "linux-modules-extra-$(uname -r)"
+          sudo modprobe vcan
+          pip install west jinja2
+          west init -l EDS
+          west update --narrow --fetch-opt=--depth=1
+          pip install -r zephyr/scripts/requirements.txt
+          pip install -r EDS/scripts/requirements-base.txt
+          wget -q "https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v${ZEPHYR_SDK_VERSION}/zephyr-sdk-${ZEPHYR_SDK_VERSION}_linux-x86_64_minimal.tar.xz"
+          tar xf "zephyr-sdk-${ZEPHYR_SDK_VERSION}_linux-x86_64_minimal.tar.xz" -C /opt
+          /opt/zephyr-sdk-${ZEPHYR_SDK_VERSION}/setup.sh -t x86_64-zephyr-elf -c
+
+      - name: Build the sample
+        run: |
+          west build -p always -b native_sim --build-dir build/eds EDS/examples/basic_ecu -- \
+            -DDIAG_SKIP_CODEGEN=ON \
+            "-DEXTRA_CONF_FILE=$(pwd)/EDS/boards/native_sim/native_sim_realcan.conf" \
+            "-DDTC_OVERLAY_FILE=$(pwd)/EDS/boards/native_sim/native_sim_realcan.overlay" \
+            -DDIAG_BENCH_SLOW_ROUTINE=ON
+
+      - name: Run the matrix
+        run: |
+          unshare -rn sh -c '
+            ip link add zcan0 type vcan && ip link set zcan0 up &&
+            python3 matrix/run_matrix.py --only eds --build "$PWD/build" --out reports --fail-on eds'
+
+      - name: Summary
+        if: always()
+        run: |
+          if [ -f reports/matrix.md ]; then cat reports/matrix.md >> "$GITHUB_STEP_SUMMARY"; fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: behaviour-matrix
+          path: reports/

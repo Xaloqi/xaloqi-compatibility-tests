@@ -235,6 +235,13 @@ the first place:
 
 ---
 
+## Behaviour matrix
+
+A second nightly job runs the tester's behaviour checks against a pinned sample, one row per cell with the command
+that reproduces it. See [`matrix/`](matrix/).
+
+---
+
 ## Core vs. Pro — what this repo needs
 
 This repo tests the same six free UDS actions (session control,

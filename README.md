@@ -65,7 +65,7 @@ changes per target.
 
 ### Option A — Quick check (in-process, no builds, no hardware)
 
-Requires only Python 3.9+ and the free, public `xaloqi-tester` package —
+Requires only Python 3.11 or newer and the free, public `xaloqi-tester` package —
 no license, no private-repo access:
 
 ```bash

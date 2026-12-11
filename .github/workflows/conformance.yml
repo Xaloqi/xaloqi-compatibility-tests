@@ -70,11 +70,10 @@ jobs:
           sudo apt-get install -y --no-install-recommends gcc-multilib g++-multilib \
             "linux-modules-extra-$(uname -r)"
           sudo modprobe vcan
-          pip install west jinja2
+          pip install west jinja2 pyyaml
           west init -l EDS
           west update --narrow --fetch-opt=--depth=1
           pip install -r zephyr/scripts/requirements.txt
-          pip install -r EDS/scripts/requirements-base.txt
           wget -q "https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v${ZEPHYR_SDK_VERSION}/zephyr-sdk-${ZEPHYR_SDK_VERSION}_linux-x86_64_minimal.tar.xz"
           tar xf "zephyr-sdk-${ZEPHYR_SDK_VERSION}_linux-x86_64_minimal.tar.xz" -C /opt
           /opt/zephyr-sdk-${ZEPHYR_SDK_VERSION}/setup.sh -t x86_64-zephyr-elf -c

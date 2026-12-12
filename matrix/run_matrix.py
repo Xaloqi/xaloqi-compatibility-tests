@@ -122,7 +122,7 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     (out / "matrix.json").write_text(json.dumps(
         {"tester": config["tester"],
-         "stacks": [{k: s[k] for k in ("id", "name", "repo", "commit", "sample", "profile")}
+         "stacks": [{k: s[k] for k in ("id", "name", "repo", "tag", "commit", "sample", "profile") if k in s}
                     for s in stacks],
          "rows": rows}, indent=2) + "\n")
     (out / "matrix.md").write_text(markdown(stacks, rows))

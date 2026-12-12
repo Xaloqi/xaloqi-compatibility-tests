@@ -37,7 +37,7 @@ jobs:
           python3 - >> "$GITHUB_OUTPUT" <<'PY'
           import yaml
           c = yaml.safe_load(open("matrix/stacks.yaml"))
-          print("tester=" + c["tester"]["commit"])
+          print("tester=" + c["tester"]["version"])
           print("eds=" + next(s for s in c["stacks"] if s["id"] == "eds")["commit"])
           PY
 
@@ -48,21 +48,9 @@ jobs:
           ref: ${{ steps.pins.outputs.eds }}
           submodules: recursive
 
-      # The behaviour suite is not in a published xaloqi-tester yet. Only the
-      # free core/ package is installed.
-      - name: Install the tester at the pinned commit
-        env:
-          GH_PAT: ${{ secrets.GH_PAT }}
-        run: |
-          if [ -z "$GH_PAT" ]; then
-            echo "::error::GH_PAT is not set: the pinned tester commit cannot be fetched."
-            exit 1
-          fi
-          git init -q /tmp/testlab
-          git -C /tmp/testlab fetch -q --depth=1 "https://${GH_PAT}@github.com/Xaloqi/TestLab.git" \
-            "${{ steps.pins.outputs.tester }}"
-          git -C /tmp/testlab checkout -q FETCH_HEAD
-          pip install "/tmp/testlab/core[can]" pycryptodome
+      # The released, public tester: no token needed.
+      - name: Install the tester at the pinned version
+        run: pip install "xaloqi-tester[can]==${{ steps.pins.outputs.tester }}" pycryptodome
 
       - name: Install west + Zephyr SDK
         run: |

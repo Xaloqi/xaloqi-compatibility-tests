@@ -1,15 +1,16 @@
 # What the matrix job runs. Every version is pinned: a cell is the observed
 # behaviour of one named sample at one commit, tested by one tester commit.
 tester:
-  repo: Xaloqi/TestLab
-  commit: 20dec6ccc071226084a5df0d830dd42e1646ebc5   # behaviour suite; not on PyPI yet
+  package: xaloqi-tester
+  version: "1.5.15"        # TestLab v1.5.15, from PyPI
 suite_start_delay_s: 1.5    # a fresh server process per cell, then wait this long
 
 stacks:
   - id: eds
     name: Xaloqi EDS
     repo: Xaloqi/EDS
-    commit: 2152854d7d519b6e7057a88a8f22b29afaa2c482
+    tag: v1.34.0
+    commit: 1f6a1307763ddd00347a1bd3d86eae3d3ed39625   # v1.34.0
     sample: examples/basic_ecu (native_sim, Zephyr 3.7.0)
     interface: zcan0
     profile: profiles/eds_basic_ecu.yaml

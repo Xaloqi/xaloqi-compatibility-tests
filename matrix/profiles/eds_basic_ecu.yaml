@@ -7,7 +7,7 @@
 profile_version: 1
 stack: Xaloqi EDS
 sample: examples/basic_ecu (native_sim, boards/native_sim/native_sim_realcan.{conf,overlay}, -DDIAG_BENCH_SLOW_ROUTINE=ON)
-tested: "main 2152854 (after v1.33.1, unreleased)"
+tested: "v1.36.0 869ff14"
 notes: >
   Build: west build -b native_sim EDS/examples/basic_ecu -- -DDIAG_SKIP_CODEGEN=ON
   -DEXTRA_CONF_FILE=EDS/boards/native_sim/native_sim_realcan.conf

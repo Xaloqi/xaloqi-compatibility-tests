@@ -20,7 +20,8 @@ metadata:
   description: "BasicECU — Zephyr native_sim, CAN transport (ISO-TP over SocketCAN)"
 
 can:
-  rx_can_id: "0x7DF"   # tester sends requests to this ID (ECU listens here)
+  rx_can_id: "0x7E0"   # tester sends requests to this ID (ECU listens here): physical, as in EDS v1.36.0 (EDS#789)
+  functional_rx_can_id: "0x7DF"   # ISO 15765-4 functional request (all ECUs)
   tx_can_id: "0x7E8"   # ECU sends responses on this ID (tester receives here)
 
 timing:

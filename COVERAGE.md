@@ -60,9 +60,10 @@ The distinction is load-bearing, and the ECU's own boot log records which
 device it bound:
 
 ```
-<inf> zephyr_can: CAN: Transport initialized (device: can).
 <inf> zephyr_can: CAN: functional filter installed (ID=0x7DF, slot 0).
-<inf> basic_ecu: UDS stack ready: 5 DIDs  2 DTCs  RX=0x7DF TX=0x7E8
+<inf> zephyr_can: CAN: physical filter installed (ID=0x7E0, slot 1).
+<inf> zephyr_can: CAN: Transport initialized (device: can).
+<inf> basic_ecu: UDS stack ready: 5 DIDs  2 DTCs  RX=0x7E0 TX=0x7E8
 ```
 
 `device: can` — the real controller behind the `native_sim_realcan` overlay, not

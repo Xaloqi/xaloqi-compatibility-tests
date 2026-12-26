@@ -7,7 +7,7 @@
 profile_version: 1
 stack: Xaloqi EDS
 sample: examples/basic_ecu (native_sim, boards/native_sim/native_sim_realcan.{conf,overlay}, -DDIAG_BENCH_SLOW_ROUTINE=ON)
-tested: "v1.36.0 869ff14"
+tested: "v1.37.0 3ef0cf5"
 notes: >
   Build: west build -b native_sim EDS/examples/basic_ecu -- -DDIAG_SKIP_CODEGEN=ON
   -DEXTRA_CONF_FILE=EDS/boards/native_sim/native_sim_realcan.conf
@@ -16,14 +16,15 @@ notes: >
   RoutineControl 0xF0F0, which answers responsePending; the 0x78 check needs it and
   no other check touches it. Without it, set `pending` aside (the check is then
   not configured).
-  basic_ecu listens on 0x7DF as its normal request ID and on 0x7E0 for physical
-  requests; it configures no separate functional request ID
-  (GEN_CAN_FUNCTIONAL_RX_ID = 0), so functional-addressing checks are not configured.
+  basic_ecu listens on 0x7E0 for physical and on 0x7DF for functional requests
+  (GEN_CAN_RX_ID, GEN_CAN_FUNCTIONAL_RX_ID). Up to v1.36.0 it answered a functional
+  request as a physical one (Xaloqi/EDS#793), and this profile left BEH-FUN-01 out.
   ECUReset ends the native_sim process. Security-access attempt counters persist
   in the sample's NVM file: start each run from a fresh working directory.
 
 addressing:
   physical_request_id: 0x7E0
+  functional_request_id: 0x7DF
   response_id: 0x7E8
 
 sessions:

@@ -9,9 +9,9 @@ stacks:
   - id: eds
     name: Xaloqi EDS
     repo: Xaloqi/EDS
-    tag: v1.36.0
-    commit: 869ff14fd5f888d7c0904ba00d7126caaa62700e   # v1.36.0
-    sample: examples/basic_ecu (native_sim, Zephyr 3.7.0)
+    tag: v1.37.0
+    commit: 3ef0cf56d64ee4224b6ece570a07959f0a7ba0e4   # v1.37.0
+    sample: examples/basic_ecu (native_sim, Zephyr v3.7-branch f59f0907)
     interface: zcan0
     profile: profiles/eds_basic_ecu.yaml
     server: ["{build}/eds/zephyr/zephyr.exe"]

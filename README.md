@@ -65,7 +65,7 @@ changes per target.
 
 ### Option A — Quick check (in-process, no builds, no hardware)
 
-Requires only Python 3.9+ and the free, public `xaloqi-tester` package —
+Requires only Python 3.11 or newer and the free, public `xaloqi-tester` package —
 no license, no private-repo access:
 
 ```bash
@@ -232,6 +232,13 @@ Read it before citing any of this as validation evidence.
 Background on why a diagnostics layer is usually missing from these platforms in
 the first place:
 [Where does diagnostics fit in the AGL SoDeV stack?](https://xaloqi.com/blog/agl-sodev-diagnostics-gap)
+
+---
+
+## Behaviour matrix
+
+A second nightly job runs the tester's behaviour checks against a pinned sample, one row per cell with the command
+that reproduces it. See [`matrix/`](matrix/).
 
 ---
 

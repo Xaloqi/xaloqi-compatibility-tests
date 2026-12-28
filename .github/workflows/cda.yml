@@ -3,8 +3,11 @@ name: OpenSOVD CDA
 # compat#29 (queue Q02): the real Eclipse OpenSOVD Classic Diagnostic Adapter
 # against a real EDS ECU. basic_ecu_cda_demo runs on native_sim, the CDA loads
 # the MDD made from that example's own ODX description, and the two talk over
-# a vxcan pair. Part 1 (this job): the CDA reports the ECU online. Part 2 adds
-# the assertions (DID values, the two faults).
+# a vxcan pair. The job checks that the CDA reports the ECU online, then that
+# it reads four DIDs decoded with our encodings and lists our two faults with
+# our texts and the status the ECU sends. The expected values are worked out
+# from the pinned EDS (cda/expected_values.py), never taken from a CDA answer.
+# Session changes and routines are not checked (cda/README.md).
 #
 # Everything is pinned in cda/pins.env. The CDA is built once per pin into
 # ghcr.io/xaloqi/compat-cda and pulled after that. The MDD is a committed
@@ -27,8 +30,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  cda-online:
-    name: CDA reports basic_ecu_cda_demo online
+  cda:
+    name: CDA reads basic_ecu_cda_demo (online, DIDs, faults)
     # 22.04, as the full-matrix job: ubuntu-24.04's runner kernel (7.0.0-*-azure,
     # 2026-12-28) had no linux-modules-extra package, so no vxcan.
     runs-on: ubuntu-22.04
@@ -82,6 +85,12 @@ jobs:
           [ "$err" = 0 ] && echo "fixture matches: PDX content $got"
           exit "$err"
 
+      - name: Expected values, from the pinned EDS
+        run: |
+          mkdir -p out/run
+          python cda/expected_values.py EDS "$EXAMPLE" > out/run/expected.json
+          jq -c '.data[] | {did, path, raw, decoded}, (.faults[] | {code, fault_name, mask: .status.mask})' out/run/expected.json
+
       - name: Build the ECU (native_sim, host toolchain, real SocketCAN)
         env:
           ZEPHYR_TOOLCHAIN_VARIANT: host
@@ -123,20 +132,25 @@ jobs:
           fi
           sudo modprobe can_raw
 
-      - name: Start the ECU and the CDA, wait for online
+      - name: Start the ECU and the CDA, wait for online, read through SOVD
         run: |
-          mkdir -p out/run
           docker run --rm --cap-add=NET_ADMIN --cap-add=NET_RAW \
             -v "$PWD/cda:/cda:ro" \
             -v "$PWD/build/ecu/zephyr/zephyr.exe:/in/zephyr.exe:ro" \
             -v "$PWD/out/run:/out" \
             "$IMAGE:$IMAGE_TAG" \
-            /cda/run_cda.sh /in/zephyr.exe "/cda/fixtures/${EXAMPLE}.mdd" /cda/cda.toml /out
+            /cda/fetch_sovd.sh /in/zephyr.exe "/cda/fixtures/${EXAMPLE}.mdd" /cda/cda.toml /out/expected.json /out
+
+      - name: DID values and faults are ours
+        run: python cda/check_values.py out/run/expected.json out/run/sovd
+
+      - name: Fail-first (each single wrong expected value fails the check)
+        run: python cda/check_values.py --self-test out/run/expected.json out/run/sovd
 
       - name: Upload logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: cda-online-logs
+          name: cda-logs
           path: out/run/
           if-no-files-found: ignore

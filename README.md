@@ -146,6 +146,9 @@ configs/
   basic_ecu_doip_freertos.yaml  Workspace config — DoIP, FreeRTOS+LwIP/QEMU
 .github/workflows/
   compat.yml                    GitHub Actions — virtual + full matrix + compare
+  conformance.yml               Nightly behaviour matrix (matrix/)
+  cda.yml                       The real OpenSOVD CDA against basic_ecu_cda_demo (cda/)
+cda/                            CDA job: pins, image, MDD fixture, expected values, checks
 run_compat.sh                   One-command runner script
 LICENSE                         MIT
 ```
@@ -239,6 +242,17 @@ the first place:
 
 A second nightly job runs the tester's behaviour checks against a pinned sample, one row per cell with the command
 that reproduces it. See [`matrix/`](matrix/).
+
+---
+
+## A third-party tester: the OpenSOVD CDA
+
+A third job runs a tester that isn't ours. The Eclipse OpenSOVD Classic Diagnostic Adapter loads the MDD made from
+the example's own ODX description and reads the ECU over CAN. See [`cda/`](cda/).
+
+| Target | Transport | Tester | Checked |
+|---|---|---|---|
+| `basic_ecu_cda_demo` | CAN (ISO-TP, vxcan) | OpenSOVD CDA, pinned commit, SOVD `/sovd/v1` | online; 4 DIDs decoded with our encodings; 2 faults with our texts and status |
 
 ---
 

@@ -29,7 +29,9 @@ concurrency:
 jobs:
   cda-online:
     name: CDA reports basic_ecu_cda_demo online
-    runs-on: ubuntu-24.04
+    # 22.04, as the full-matrix job: ubuntu-24.04's runner kernel (7.0.0-*-azure,
+    # 2026-12-28) had no linux-modules-extra package, so no vxcan.
+    runs-on: ubuntu-22.04
     timeout-minutes: 45
     permissions:
       contents: read
@@ -115,8 +117,10 @@ jobs:
 
       - name: Load the vxcan module
         run: |
-          sudo apt-get install -y --no-install-recommends "linux-modules-extra-$(uname -r)"
-          sudo modprobe vxcan
+          if ! sudo modprobe vxcan 2>/dev/null; then
+            sudo apt-get install -y --no-install-recommends "linux-modules-extra-$(uname -r)"
+            sudo modprobe vxcan
+          fi
           sudo modprobe can_raw
 
       - name: Start the ECU and the CDA, wait for online

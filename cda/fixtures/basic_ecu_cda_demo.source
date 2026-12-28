@@ -1,0 +1,7 @@
+# What fixtures/basic_ecu_cda_demo.mdd was made from. Written by regenerate_mdd.sh;
+# CI recomputes pdx_content_sha256 and fails if it differs (cda/README.md).
+example=basic_ecu_cda_demo
+eds_commit=3ef0cf56d64ee4224b6ece570a07959f0a7ba0e4
+odxtools=11.8.0
+odx_converter_commit=20349638ae1cb26cc75182ca72e1d25b24840dae
+pdx_content_sha256=7113d07fc62d8ee26c02dcf8aa8e2d6fd1b21bd57ed54fdf2ce2e0fa876b32da

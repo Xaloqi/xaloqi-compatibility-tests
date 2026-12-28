@@ -1,0 +1,37 @@
+# CDA configuration for the compat-tests CDA job (compat#29).
+# Taken from the CDA's own opensovd-cda-can.toml at the pinned commit
+# (cda/pins.env), without its FLXC1000 entries. One addition: the per-ECU
+# protocol line. A CAN ECU needs it, or the CDA looks for its DoIP default
+# protocol in our MDD and skips the ECU (12-21 spike, finding 1).
+# There is no [[can.ecu_mappings]]: the CAN IDs come from our MDD
+# (CP_CanPhysReqId / CP_CanRespUSDTId), which is part of what this job checks.
+
+flash_files_path = "./flash"
+
+[server]
+transport = "tcp"
+address = "0.0.0.0"
+port = 20002
+
+[database]
+dir = "./mdds"
+fallback_to_base_variant = true
+
+[doip]
+enabled = false
+tester_address = "127.0.0.1"
+tester_subnet = "255.255.0.0"
+gateway_port = 13400
+send_timeout_ms = 1000
+
+[can]
+interface = "vxcan0"
+response_timeout_ms = 2000
+keepalive_interval_ms = 2000
+probe_timeout_ms = 100
+
+[ecu.BasicECU_CDA_Demo]
+protocol = "UDS_CAN"
+
+[logging.otel]
+enabled = false

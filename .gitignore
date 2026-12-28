@@ -15,3 +15,6 @@ __pycache__/
 .idea/
 *.swp
 *~
+
+# CDA job outputs (cda/, .github/workflows/cda.yml)
+out/

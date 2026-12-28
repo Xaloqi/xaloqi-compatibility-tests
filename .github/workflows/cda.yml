@@ -1,0 +1,142 @@
+name: OpenSOVD CDA
+
+# compat#29 (queue Q02): the real Eclipse OpenSOVD Classic Diagnostic Adapter
+# against a real EDS ECU. basic_ecu_cda_demo runs on native_sim, the CDA loads
+# the MDD made from that example's own ODX description, and the two talk over
+# a vxcan pair. Part 1 (this job): the CDA reports the ECU online. Part 2 adds
+# the assertions (DID values, the two faults).
+#
+# Everything is pinned in cda/pins.env. The CDA is built once per pin into
+# ghcr.io/xaloqi/compat-cda and pulled after that. The MDD is a committed
+# fixture, not converted here: odx-converter needs the ISO 22901-1 schema,
+# which stays off GitHub. The "fixture is current" step checks that the
+# description CI exports today is the one the fixture was made from
+# (cda/README.md).
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "30 3 * * 1"   # weekly: the pins don't move, the runner and GHCR do
+  workflow_dispatch:
+
+concurrency:
+  group: cda-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cda-online:
+    name: CDA reports basic_ecu_cda_demo online
+    # 22.04, as the full-matrix job: ubuntu-24.04's runner kernel (7.0.0-*-azure,
+    # 2026-12-28) had no linux-modules-extra package, so no vxcan.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write   # push the CDA image on a miss (not granted to fork PRs)
+    env:
+      EXAMPLE: basic_ecu_cda_demo
+      IMAGE: ghcr.io/xaloqi/compat-cda
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read pins
+        run: |
+          set -a; . cda/pins.env; set +a
+          grep -E '^[A-Z_]+=' cda/pins.env | tee -a "$GITHUB_ENV"
+          # The tag names the CDA commit, plus a hash of everything that shapes the image.
+          tag="${CDA_COMMIT:0:12}-$(cat cda/Dockerfile cda/pins.env | sha256sum | cut -c1-12)"
+          echo "IMAGE_TAG=$tag" | tee -a "$GITHUB_ENV"
+
+      - name: Check out EDS at the pinned commit
+        uses: actions/checkout@v4
+        with:
+          repository: Xaloqi/EDS
+          ref: ${{ env.EDS_COMMIT }}
+          path: EDS
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Fixture is current (the PDX CI exports = the one the MDD came from)
+        run: |
+          pip install --quiet "odxtools==${ODXTOOLS_VERSION}" pyyaml jinja2
+          src="cda/fixtures/${EXAMPLE}.source"
+          val() { grep -oP "^$1=\K.*" "$src"; }
+          err=0
+          for pair in "eds_commit:EDS_COMMIT" "odxtools:ODXTOOLS_VERSION" "odx_converter_commit:ODX_CONVERTER_COMMIT"; do
+            k="${pair%%:*}"; v="${pair#*:}"; want="${!v}"
+            if [ "$(val "$k")" != "$want" ]; then
+              echo "::error file=$src::$k is $(val "$k"), cda/pins.env says $want"; err=1
+            fi
+          done
+          got="$(python cda/export_pdx.py EDS "$EXAMPLE" "out/pdx/${EXAMPLE}.pdx")"
+          if [ "$got" != "$(val pdx_content_sha256)" ]; then
+            echo "::error file=$src::the ODX exported from EDS ${EDS_COMMIT} (PDX content $got) is not the one fixtures/${EXAMPLE}.mdd was made from ($(val pdx_content_sha256)). Run cda/regenerate_mdd.sh locally (it needs the ISO schema) and commit the result."
+            err=1
+          fi
+          [ "$err" = 0 ] && echo "fixture matches: PDX content $got"
+          exit "$err"
+
+      - name: Build the ECU (native_sim, host toolchain, real SocketCAN)
+        env:
+          ZEPHYR_TOOLCHAIN_VARIANT: host
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends gcc-multilib g++-multilib ninja-build device-tree-compiler
+          pip install --quiet west
+          west init -l EDS
+          west update --narrow --fetch-opt=--depth=1
+          pip install --quiet -r zephyr/scripts/requirements-base.txt
+          # Same build as EDS's scripts/demo_can_sovd_cda_interop.sh: the
+          # pre-committed generated/ code (no licence), and the realcan
+          # overlay that puts can0 on the host interface zcan0.
+          west build -p always -b native_sim -d build/ecu "EDS/examples/${EXAMPLE}" -- \
+            -DDIAG_SKIP_CODEGEN=ON \
+            "-DEXTRA_CONF_FILE=$PWD/EDS/boards/native_sim/native_sim_realcan.conf" \
+            "-DDTC_OVERLAY_FILE=$PWD/EDS/boards/native_sim/native_sim_realcan.overlay"
+          file build/ecu/zephyr/zephyr.exe
+
+      - name: CDA image (pull, or build and push on a miss)
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin || true
+          if docker pull -q "$IMAGE:$IMAGE_TAG"; then
+            echo "pulled $IMAGE:$IMAGE_TAG"
+          else
+            echo "no $IMAGE:$IMAGE_TAG yet: building the CDA at $CDA_COMMIT"
+            docker build --build-arg "CDA_COMMIT=$CDA_COMMIT" --build-arg "RUST_VERSION=$CDA_RUST_VERSION" \
+              -t "$IMAGE:$IMAGE_TAG" cda/
+            # Fork PRs get a read-only token: they build, use and drop the image.
+            docker push -q "$IMAGE:$IMAGE_TAG" || echo "::notice::not pushed (no write access to $IMAGE); built for this run only"
+          fi
+          test "$(docker inspect -f '{{ index .Config.Labels "io.xaloqi.cda.commit" }}' "$IMAGE:$IMAGE_TAG")" = "$CDA_COMMIT"
+
+      - name: Load the vxcan module
+        run: |
+          if ! sudo modprobe vxcan 2>/dev/null; then
+            sudo apt-get install -y --no-install-recommends "linux-modules-extra-$(uname -r)"
+            sudo modprobe vxcan
+          fi
+          sudo modprobe can_raw
+
+      - name: Start the ECU and the CDA, wait for online
+        run: |
+          mkdir -p out/run
+          docker run --rm --cap-add=NET_ADMIN --cap-add=NET_RAW \
+            -v "$PWD/cda:/cda:ro" \
+            -v "$PWD/build/ecu/zephyr/zephyr.exe:/in/zephyr.exe:ro" \
+            -v "$PWD/out/run:/out" \
+            "$IMAGE:$IMAGE_TAG" \
+            /cda/run_cda.sh /in/zephyr.exe "/cda/fixtures/${EXAMPLE}.mdd" /cda/cda.toml /out
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cda-online-logs
+          path: out/run/
+          if-no-files-found: ignore

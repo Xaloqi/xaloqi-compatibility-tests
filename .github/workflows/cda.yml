@@ -89,7 +89,7 @@ jobs:
         run: |
           mkdir -p out/run
           python cda/expected_values.py EDS "$EXAMPLE" > out/run/expected.json
-          jq -c '.data[] | {did, path, raw, decoded}, (.faults[] | {code, fault_name, mask: .status.mask})' out/run/expected.json
+          jq -c '(.data[] | {did, path, raw, decoded}), (.faults[] | {code, fault_name, mask: .status.mask})' out/run/expected.json
 
       - name: Build the ECU (native_sim, host toolchain, real SocketCAN)
         env:

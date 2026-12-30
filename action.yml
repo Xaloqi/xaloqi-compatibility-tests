@@ -1,0 +1,117 @@
+# EDS conformance check: a composite GitHub Action (#34, IDEA-084).
+#
+# Every repo, free:
+#   1. the structure check of a diagnostics_config.yaml (EDS
+#      extras/agent-skill/scripts/validate.py);
+#   2. a campaign against the free tester's simulator built from that YAML
+#      (testlab-run --virtual --sim-from-config), written as JUnit.
+# Only when the YAML's directory already has generated C (generated/*.c, a
+# licensed EDS user's repo):
+#   3. a native_sim build of that directory and the tester's ISO-TP and UDS SID
+#      conformance vectors over virtual CAN.
+# The Action never generates C: EDS codegen is licensed (EDS COMMERCIAL_NOTICE.md).
+# Without generated C it says so and skips part 3; it does not fail.
+#
+# The EDS scripts are used as they are, from EDS at the pinned commit `eds-ref`.
+name: EDS conformance check
+description: Validate an EDS diagnostics_config.yaml, run a campaign against the free tester's simulator, write JUnit.
+branding:
+  icon: check-circle
+  color: blue
+inputs:
+  config:
+    description: Path to the diagnostics_config.yaml to check.
+    required: true
+  campaign:
+    description: Optional campaign YAML. Without one, a campaign that reads every readable DID is made from the config.
+    required: false
+    default: ""
+  tester-version:
+    description: xaloqi-tester version from PyPI (1.9.0 or later, for --junit).
+    required: false
+    default: "1.9.0"
+  junit:
+    description: Where to write the campaign's JUnit XML.
+    required: false
+    default: xaloqi-junit.xml
+  tester-wheel:
+    description: A local xaloqi-tester wheel to install instead of PyPI (this repo's own tests use a cached one).
+    required: false
+    default: ""
+  eds-ref:
+    description: EDS commit for the scripts and, in part 3, the native_sim build. Generated C must match it.
+    required: false
+    default: 1da0f75944eaba11bb68b9e5cdc94e737a8f9445
+outputs:
+  junit:
+    description: Path of the JUnit XML (empty if the campaign did not run).
+    value: ${{ steps.campaign.outputs.junit }}
+  native:
+    description: "ran, or skipped (no generated C next to the config)."
+    value: ${{ steps.detect.outputs.native == 'true' && 'ran' || 'skipped' }}
+  summary:
+    description: One line per part, as in the job summary.
+    value: ${{ steps.summary.outputs.text }}
+runs:
+  using: composite
+  steps:
+    - name: Find the config and generated C
+      id: detect
+      shell: bash
+      env:
+        CONFIG: ${{ inputs.config }}
+      run: bash "$GITHUB_ACTION_PATH/action/detect.sh"
+
+    - name: Python 3.12
+      uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+
+    - name: EDS at ${{ inputs.eds-ref }}
+      uses: actions/checkout@v4
+      with:
+        repository: Xaloqi/EDS
+        ref: ${{ inputs.eds-ref }}
+        path: .xaloqi-eds/EDS
+        # Part 1 and 2 need only the scripts; part 3 builds, so it needs all of EDS.
+        # (`a && '' || b` would always give b: '' is falsy in expressions.)
+        sparse-checkout: ${{ steps.detect.outputs.native != 'true' && 'extras/agent-skill' || '' }}
+
+    - name: Install the tester
+      shell: bash
+      env:
+        TESTER_VERSION: ${{ inputs.tester-version }}
+        TESTER_WHEEL: ${{ inputs.tester-wheel }}
+      run: bash "$GITHUB_ACTION_PATH/action/install.sh"
+
+    - name: 1. Validate the YAML
+      shell: bash
+      run: |
+        set -o pipefail
+        bash .xaloqi-eds/EDS/extras/agent-skill/scripts/validate.sh .xaloqi-eds/EDS "$XA_CONFIG" \
+          2>&1 | tee "$XA_OUT/validate.log"
+
+    - name: 2. Campaign against the simulator (JUnit)
+      id: campaign
+      shell: bash
+      env:
+        CAMPAIGN: ${{ inputs.campaign }}
+        JUNIT: ${{ inputs.junit }}
+      run: bash "$GITHUB_ACTION_PATH/action/campaign.sh"
+
+    - name: 3. native_sim build and conformance vectors (generated C only)
+      if: steps.detect.outputs.native == 'true'
+      shell: bash
+      env:
+        TESTER_VERSION: ${{ inputs.tester-version }}
+        TESTER_WHEEL: ${{ inputs.tester-wheel }}
+      run: bash "$GITHUB_ACTION_PATH/action/native.sh"
+
+    - name: Summary
+      id: summary
+      if: always()
+      shell: bash
+      env:
+        NATIVE: ${{ steps.detect.outputs.native }}
+        EDS_REF: ${{ inputs.eds-ref }}
+      run: python3 "$GITHUB_ACTION_PATH/action/summary.py"

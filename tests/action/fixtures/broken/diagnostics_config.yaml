@@ -1,0 +1,26 @@
+# Fixture for the EDS conformance Action (#34): a broken YAML. The Action must fail
+# at the validator with its message: CAN ID out of range, DID defined twice.
+schema_version: 1
+metadata:
+  ecu_name: "FixtureECU"
+  version: "0.1.0"
+can:
+  rx_can_id: "0x7E1"
+  tx_can_id: "0x9E9"
+dids:
+  - id: "0xF190"
+    name: "Vehicle Identification Number"
+    access: [read]
+    min_session: "default"
+    data_length: 17
+    encoding: {type: ascii}
+  - id: "0xF18C"
+    name: "ECU Serial Number"
+    access: [read]
+    min_session: "default"
+    data_length: 4
+  - id: "0xF18C"
+    name: "Calibration value"
+    access: [read, write]
+    min_session: "extended"
+    data_length: 2

@@ -48,9 +48,29 @@ jobs:
           ref: ${{ steps.pins.outputs.eds }}
           submodules: recursive
 
-      # The released, public tester: no token needed.
+      # The released, public tester: no token needed. Taken from a cached
+      # wheel, PyPI only once per version on a miss: PyPI downloads count
+      # outside users, and a nightly install made them ours (IDEA-085).
+      # compat.yml's virtual-validation job installs from PyPI on purpose.
+      - name: Restore the tester wheel
+        id: wheel
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/xaloqi-tester-wheel
+          key: xaloqi-tester-wheel-${{ steps.pins.outputs.tester }}
+
+      - name: Download the wheel once (cache miss)
+        if: steps.wheel.outputs.cache-hit != 'true'
+        run: |
+          pip download --quiet --no-deps --only-binary=:all: \
+            "xaloqi-tester==${{ steps.pins.outputs.tester }}" -d "$RUNNER_TEMP/xaloqi-tester-wheel"
+
       - name: Install the tester at the pinned version
-        run: pip install "xaloqi-tester[can]==${{ steps.pins.outputs.tester }}" pycryptodome
+        run: |
+          whl="$RUNNER_TEMP/xaloqi-tester-wheel/xaloqi_tester-${{ steps.pins.outputs.tester }}-py3-none-any.whl"
+          test -f "$whl"
+          pip install "${whl}[can]" pycryptodome
+          echo "xaloqi-tester ${{ steps.pins.outputs.tester }} from the cached wheel (cache-hit=${{ steps.wheel.outputs.cache-hit }})"
 
       - name: Install west + Zephyr SDK
         run: |

@@ -1,0 +1,28 @@
+# Fixture for the EDS conformance Action (#34): a repo that holds one
+# diagnostics_config.yaml and no generated C. The Action validates it and runs
+# a campaign against the tester's simulator built from it; the native_sim part
+# is skipped.
+schema_version: 1
+metadata:
+  ecu_name: "FixtureECU"
+  version: "0.1.0"
+can:
+  rx_can_id: "0x7E1"
+  tx_can_id: "0x7E9"
+dids:
+  - id: "0xF190"
+    name: "Vehicle Identification Number"
+    access: [read]
+    min_session: "default"
+    data_length: 17
+    encoding: {type: ascii}
+  - id: "0xF18C"
+    name: "ECU Serial Number"
+    access: [read]
+    min_session: "default"
+    data_length: 4
+  - id: "0x0100"
+    name: "Calibration value"
+    access: [read, write]
+    min_session: "extended"
+    data_length: 2

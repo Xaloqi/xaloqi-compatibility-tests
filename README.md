@@ -134,6 +134,64 @@ testlab report \
 
 ---
 
+## EDS conformance in your CI (GitHub Action)
+
+[`action.yml`](action.yml) checks an EDS `diagnostics_config.yaml` in your own
+repository's CI. It uses only free tools: the scripts of EDS
+[`extras/agent-skill`](https://github.com/Xaloqi/EDS/tree/main/extras/agent-skill)
+at a pinned EDS commit, and the free tester
+[`xaloqi-tester`](https://pypi.org/project/xaloqi-tester/) from PyPI.
+
+```yaml
+jobs:
+  eds:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      checks: write          # only for the test reporter below
+    steps:
+      - uses: actions/checkout@v4
+      - id: eds
+        uses: Xaloqi/xaloqi-compatibility-tests@main   # pin a commit SHA
+        with:
+          config: ecu/diagnostics_config.yaml
+          # campaign: ecu/my_campaign.yaml   # optional
+          # junit: xaloqi-junit.xml          # default
+      - if: always()
+        uses: dorny/test-reporter@14de1c42f731ff496d1e7aab59552145f4d84f13  # v3.3.3
+        with:
+          name: EDS campaign
+          path: ${{ steps.eds.outputs.junit }}
+          reporter: java-junit
+```
+
+What it runs:
+
+| Part | When | What |
+|---|---|---|
+| 1. Validate | always | The structure of the YAML: the `can:` and `dids:` sections, 11-bit CAN IDs, unique DIDs. A problem fails the job with its path. |
+| 2. Campaign | always | Your campaign, or one that reads every readable DID, against the tester's simulator built from the YAML (`--virtual --sim-from-config`). Written as JUnit (`--junit`, tester 1.9.0 or later). |
+| 3. native_sim | only if the YAML's directory has `generated/*.c` | That directory built for native_sim against EDS at `eds-ref`, then the tester's ISO-TP and UDS SID conformance vectors over virtual CAN. |
+
+**The Action never generates C.** Generating C from a YAML needs the licensed
+EDS codegen (see EDS [`COMMERCIAL_NOTICE.md`](https://github.com/Xaloqi/EDS/blob/main/COMMERCIAL_NOTICE.md)).
+Without generated C, part 3 is skipped and the summary says so: the job does
+not fail. With it, your generated C must come from the same EDS version as
+`eds-ref`. Part 1 checks the structure only, not codegen's own validation
+rules. Part 2 tests the YAML against a simulator, not your ECU.
+
+Inputs: `config` (required), `campaign`, `tester-version` (default `1.9.0`),
+`junit`, `eds-ref`. Outputs: `junit`, `native` (`ran` or `skipped`), `summary`.
+The job summary has one line per part.
+
+This repository tests the Action from a fresh directory in
+[`action-test.yml`](.github/workflows/action-test.yml): a YAML alone, a broken
+YAML (the job must fail with the validator's message), and the bundled
+`basic_ecu` example with its committed generated C. Those tests install the
+tester from a cached wheel, not from PyPI.
+
+---
+
 ## Repository structure
 
 ```
@@ -148,6 +206,8 @@ configs/
   compat.yml                    GitHub Actions — virtual + full matrix + compare
   conformance.yml               Nightly behaviour matrix (matrix/)
   cda.yml                       The real OpenSOVD CDA against basic_ecu_cda_demo (cda/)
+  action-test.yml               The EDS conformance Action from a fresh directory (tests/action/)
+action.yml, action/             The EDS conformance Action (see above)
 cda/                            CDA job: pins, image, MDD fixture, expected values, checks
 run_compat.sh                   One-command runner script
 LICENSE                         MIT

@@ -1,0 +1,164 @@
+name: Action test
+
+# Tests the EDS conformance Action (action.yml, #34) from a fresh repo: each
+# job copies a fixture into an empty user-repo/ directory and uses the Action
+# by path. The tester comes from a cached wheel (tester-wheel), never from
+# PyPI: PyPI downloads of xaloqi-tester count outside users, and these runs are
+# ours (IDEA-085). One pip download per version on a cache miss is expected.
+
+on:
+  push:
+    branches: [main]
+    paths: ["action.yml", "action/**", "tests/action/**", ".github/workflows/action-test.yml"]
+  pull_request:
+    branches: [main]
+    paths: ["action.yml", "action/**", "tests/action/**", ".github/workflows/action-test.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  TESTER_VERSION: "1.9.0"
+  # The Action's default eds-ref; the generated-C job takes basic_ecu from it.
+  EDS_REF: 1da0f75944eaba11bb68b9e5cdc94e737a8f9445
+
+jobs:
+  # One job fetches the wheel (one pip download per version, on a miss); the
+  # others only restore it, so parallel misses cannot download it three times.
+  wheel:
+    name: "Tester wheel (cached)"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Restore the tester wheel
+        id: wheel
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/xaloqi-tester-wheel
+          key: xaloqi-tester-wheel-${{ env.TESTER_VERSION }}
+      - name: Download the wheel once (cache miss)
+        if: steps.wheel.outputs.cache-hit != 'true'
+        run: |
+          pip download --quiet --no-deps --only-binary=:all: --python-version 3.12 \
+            "xaloqi-tester==${TESTER_VERSION}" -d "$RUNNER_TEMP/xaloqi-tester-wheel"
+      - run: ls -l "$RUNNER_TEMP/xaloqi-tester-wheel"; echo "cache-hit=${{ steps.wheel.outputs.cache-hit }}"
+
+  yaml-only:
+    needs: wheel
+    name: "A YAML, no generated C: validate + campaign, JUnit read by a test reporter"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      checks: write        # the test reporter publishes a check run
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: action-src
+      - name: A fresh git repo holding one YAML
+        run: mkdir user-repo && cp -r action-src/tests/action/fixtures/yaml-only/. user-repo/ && git -C user-repo init -q && git -C user-repo add -A && git -C user-repo -c user.name=fixture -c user.email=fixture@invalid commit -qm fixture
+      - &wheel-restore
+        name: Restore the tester wheel
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/xaloqi-tester-wheel
+          key: xaloqi-tester-wheel-${{ env.TESTER_VERSION }}
+          fail-on-cache-miss: true
+      - name: The Action
+        id: check
+        uses: ./action-src
+        with:
+          config: user-repo/diagnostics_config.yaml
+          junit: user-repo/reports/junit.xml
+          tester-wheel: ${{ runner.temp }}/xaloqi-tester-wheel/xaloqi_tester-${{ env.TESTER_VERSION }}-py3-none-any.whl
+      - name: Check the outputs
+        env:
+          JUNIT: ${{ steps.check.outputs.junit }}
+          NATIVE: ${{ steps.check.outputs.native }}
+          SUMMARY: ${{ steps.check.outputs.summary }}
+        run: |
+          printf '%s\n' "$SUMMARY"
+          test "$JUNIT" = user-repo/reports/junit.xml && test -s "$JUNIT"
+          test "$NATIVE" = skipped
+          grep -q '^3. native_sim: skipped, no generated C' <<<"$SUMMARY"
+          grep -q '^2. Campaign on the simulator: 6 steps, 6 passed, 0 failed' <<<"$SUMMARY"
+      - name: Test report (reads the Action's JUnit)
+        if: always()
+        uses: dorny/test-reporter@14de1c42f731ff496d1e7aab59552145f4d84f13  # v3.3.3
+        with:
+          name: "EDS conformance Action: campaign on the simulator (yaml-only fixture)"
+          working-directory: user-repo   # the reporter lists the repo's files with git
+          path: reports/junit.xml
+          reporter: java-junit
+          fail-on-error: true
+          fail-on-empty: true
+
+  broken-yaml:
+    needs: wheel
+    name: "A broken YAML: the Action fails with the validator's message"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: action-src
+      - name: A fresh git repo holding one broken YAML
+        run: mkdir user-repo && cp -r action-src/tests/action/fixtures/broken/. user-repo/ && git -C user-repo init -q && git -C user-repo add -A && git -C user-repo -c user.name=fixture -c user.email=fixture@invalid commit -qm fixture
+      - *wheel-restore
+      - name: The Action (expected to fail)
+        id: check
+        continue-on-error: true
+        uses: ./action-src
+        with:
+          config: user-repo/diagnostics_config.yaml
+          tester-wheel: ${{ runner.temp }}/xaloqi-tester-wheel/xaloqi_tester-${{ env.TESTER_VERSION }}-py3-none-any.whl
+      - name: It failed, at the validator, with its message
+        env:
+          OUTCOME: ${{ steps.check.outcome }}
+          SUMMARY: ${{ steps.check.outputs.summary }}
+        run: |
+          printf '%s\n' "$SUMMARY"
+          test "$OUTCOME" = failure
+          grep -q 'can.tx_can_id 0x9e9 is not an 11-bit CAN ID' <<<"$SUMMARY"
+          grep -q 'DID 0xf18c defined twice' <<<"$SUMMARY"
+          grep -q '^2. Campaign on the simulator: did not run' <<<"$SUMMARY"
+
+  generated-c:
+    needs: wheel
+    name: "A repo with generated C (bundled basic_ecu): + native_sim conformance"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: action-src
+      # Stands in for a licensed user's repo: the bundled basic_ecu example with
+      # its committed generated C (Apache-2.0), at the Action's EDS commit.
+      - uses: actions/checkout@v4
+        with:
+          repository: Xaloqi/EDS
+          ref: ${{ env.EDS_REF }}
+          path: eds-example
+          sparse-checkout: examples/basic_ecu
+      - name: A fresh git repo holding basic_ecu
+        run: |
+          mkdir -p user-repo && cp -r eds-example/examples/basic_ecu user-repo/ecu && rm -rf eds-example && git -C user-repo init -q && git -C user-repo add -A && git -C user-repo -c user.name=fixture -c user.email=fixture@invalid commit -qm fixture
+          ls user-repo/ecu user-repo/ecu/generated
+      - *wheel-restore
+      - name: The Action
+        id: check
+        uses: ./action-src
+        with:
+          config: user-repo/ecu/diagnostics_config.yaml
+          tester-wheel: ${{ runner.temp }}/xaloqi-tester-wheel/xaloqi_tester-${{ env.TESTER_VERSION }}-py3-none-any.whl
+      - name: Check the outputs
+        env:
+          NATIVE: ${{ steps.check.outputs.native }}
+          SUMMARY: ${{ steps.check.outputs.summary }}
+        run: |
+          printf '%s\n' "$SUMMARY"
+          test "$NATIVE" = ran
+          grep -q '^3. native_sim conformance: isotp: [0-9]* passed, 0 failed' <<<"$SUMMARY"
+          grep -q 'uds_sid: [0-9]* passed, 0 failed' <<<"$SUMMARY"
+          ! grep -q '(FAIL)' <<<"$SUMMARY"

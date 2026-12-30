@@ -79,7 +79,7 @@ jobs:
 
       - run: pip install pytest pyyaml
 
-      - run: pytest tests/test_run_compat_matches_ci.py -v
+      - run: pytest tests/test_run_compat_matches_ci.py tests/test_action_test_uses_cached_wheel.py -v
 
   # ---------------------------------------------------------------------------
   # Job 1: Virtual validation

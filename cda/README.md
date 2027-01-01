@@ -35,7 +35,7 @@ The expected values come from the pinned EDS, never from a CDA answer.
 `diagnostics_config.yaml` through EDS's own `codegen.build_description`. That
 is the same description the PDX, and so the MDD, is exported from. It gives
 the names, encodings, session enum and DTC texts. The raw bytes come from the
-example's `generated/did_handlers.c` stubs (all zeros at v1.38.0), the start
+example's `generated/did_handlers.c` stubs (all zeros at v1.39.0), the start
 session is `default` (0x01), and the DTC status is `DTC_STATUS_INIT_AND_CLEARED`
 from `config/dtc_database.h`.
 

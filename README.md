@@ -180,7 +180,7 @@ not fail. With it, your generated C must come from the same EDS version as
 `eds-ref`. Part 1 checks the structure only, not codegen's own validation
 rules. Part 2 tests the YAML against a simulator, not your ECU.
 
-Inputs: `config` (required), `campaign`, `tester-version` (default `1.9.0`),
+Inputs: `config` (required), `campaign`, `tester-version` (default `1.10.0`),
 `junit`, `eds-ref`. Outputs: `junit`, `native` (`ran` or `skipped`), `summary`.
 The job summary has one line per part.
 

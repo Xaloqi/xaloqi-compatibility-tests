@@ -2,15 +2,15 @@
 # behaviour of one named sample at one commit, tested by one tester commit.
 tester:
   package: xaloqi-tester
-  version: "1.8.0"         # TestLab v1.8.0, from PyPI
+  version: "1.10.0"        # TestLab v1.10.0, from PyPI
 suite_start_delay_s: 1.5    # a fresh server process per cell, then wait this long
 
 stacks:
   - id: eds
     name: Xaloqi EDS
     repo: Xaloqi/EDS
-    tag: v1.38.0
-    commit: 23e38ad405efba9f04ab05af1e13f679526a79ba   # v1.38.0
+    tag: v1.39.0
+    commit: 93d8b98755b28b33009be6005b64229afdf36040   # v1.39.0
     sample: examples/basic_ecu (native_sim, Zephyr v3.7-branch f59f0907)
     interface: zcan0
     profile: profiles/eds_basic_ecu.yaml

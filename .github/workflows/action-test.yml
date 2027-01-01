@@ -19,9 +19,9 @@ permissions:
   contents: read
 
 env:
-  TESTER_VERSION: "1.9.0"
+  TESTER_VERSION: "1.10.0"
   # The Action's default eds-ref; the generated-C job takes basic_ecu from it.
-  EDS_REF: 1da0f75944eaba11bb68b9e5cdc94e737a8f9445
+  EDS_REF: v1.39.0
 
 jobs:
   # One job fetches the wheel (one pip download per version, on a miss); the
@@ -134,7 +134,7 @@ jobs:
         with:
           path: action-src
       # Stands in for a licensed user's repo: the bundled basic_ecu example with
-      # its committed generated C (Apache-2.0), at the Action's EDS commit.
+      # its committed generated C (Apache-2.0), at the Action's EDS tag.
       - uses: actions/checkout@v4
         with:
           repository: Xaloqi/EDS

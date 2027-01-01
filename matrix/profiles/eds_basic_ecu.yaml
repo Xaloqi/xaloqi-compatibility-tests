@@ -7,7 +7,7 @@
 profile_version: 1
 stack: Xaloqi EDS
 sample: examples/basic_ecu (native_sim, boards/native_sim/native_sim_realcan.{conf,overlay}, -DDIAG_BENCH_SLOW_ROUTINE=ON)
-tested: "v1.38.0 23e38ad"
+tested: "v1.39.0 93d8b98"
 notes: >
   Build: west build -b native_sim EDS/examples/basic_ecu -- -DDIAG_SKIP_CODEGEN=ON
   -DEXTRA_CONF_FILE=EDS/boards/native_sim/native_sim_realcan.conf
@@ -19,7 +19,8 @@ notes: >
   basic_ecu listens on 0x7E0 for physical and on 0x7DF for functional requests
   (GEN_CAN_RX_ID, GEN_CAN_FUNCTIONAL_RX_ID). Up to v1.36.0 it answered a functional
   request as a physical one (Xaloqi/EDS#793), and this profile left BEH-FUN-01 out.
-  ECUReset ends the native_sim process. Security-access attempt counters persist
+  ECUReset restarts the sample: from v1.39.0 a native_sim build starts itself again
+  (Xaloqi/EDS#869); up to v1.38.0 the process ended. Security-access attempt counters persist
   in the sample's NVM file: start each run from a fresh working directory.
 
 addressing:
@@ -62,7 +63,7 @@ security:
 dtcs:
   codes: [0xC00100, 0xC00200]
   availability_mask: 0xFF                # EDS default; basic_ecu configures none
-  clear_session: 0x03                    # EDS's default access table serves 0x14 outside default only (core/uds_access_table.c)
+  clear_session: 0x03                    # EDS serves 0x14 in every session since v1.34.0 (EDS#724); 0x03 also suits older ECUs
 
 pending:                                 # bench RID 0xF0F0: 3 steps of 50 ms (platform/zephyr/bench_slow_routine.c)
   request: "31 01 F0 F0 03 05"
@@ -71,4 +72,4 @@ pending:                                 # bench RID 0xF0F0: 3 steps of 50 ms (p
 
 reset:
   sub_function: 0x01
-  returns_after_reset: false             # ECUReset ends the native_sim process
+  returns_after_reset: true              # native_sim restarts itself from v1.39.0 (Xaloqi/EDS#869)

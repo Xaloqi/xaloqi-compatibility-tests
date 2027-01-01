@@ -12,7 +12,7 @@
 # The Action never generates C: EDS codegen is licensed (EDS COMMERCIAL_NOTICE.md).
 # Without generated C it says so and skips part 3; it does not fail.
 #
-# The EDS scripts are used as they are, from EDS at the pinned commit `eds-ref`.
+# The EDS scripts are used as they are, from EDS at the pinned release `eds-ref`.
 name: EDS conformance check
 description: Validate an EDS diagnostics_config.yaml, run a campaign against the free tester's simulator, write JUnit.
 branding:
@@ -29,7 +29,7 @@ inputs:
   tester-version:
     description: xaloqi-tester version from PyPI (1.9.0 or later, for --junit).
     required: false
-    default: "1.9.0"
+    default: "1.10.0"
   junit:
     description: Where to write the campaign's JUnit XML.
     required: false
@@ -39,9 +39,9 @@ inputs:
     required: false
     default: ""
   eds-ref:
-    description: EDS commit for the scripts and, in part 3, the native_sim build. Generated C must match it.
+    description: EDS tag or commit for the scripts and, in part 3, the native_sim build. Generated C must match it.
     required: false
-    default: 1da0f75944eaba11bb68b9e5cdc94e737a8f9445
+    default: v1.39.0
 outputs:
   junit:
     description: Path of the JUnit XML (empty if the campaign did not run).
